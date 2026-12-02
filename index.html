@@ -11,6 +11,15 @@
 <meta property="og:type" content="website">
 <title>Pritam's Portfolio</title>
 
+<script>
+/* Deep link: grab the #hash and remove it before the browser tries its own (jittery) anchor jump. */
+(function(){
+  var h = location.hash.replace(/^#+/, '');
+  if (!h) return;
+  window.__deepId = decodeURIComponent(h);
+  try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+})();
+</script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -990,7 +999,7 @@ function app() {
 <!-- ═══ DEEP LINKS: open at the top, then smoothly scroll to the #hash target ═══ -->
 <script>
 (function(){
-  var id = decodeURIComponent(location.hash.replace(/^#+/, ''));
+  var id = window.__deepId;
   if (!id) return;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.scrollTo(0, 0);                       // start on the homepage, not a half-loaded jump
@@ -1007,7 +1016,7 @@ function app() {
     if (!el || cancelled) return;
     window.scrollTo(0, 0);
     // one smooth, quick scroll (JS-driven so it is always ~0.9s regardless of distance)
-    var start = 0, end = targetY(el), t0 = null, dur = 900;
+    var start = 0, end = targetY(el), t0 = null, dur = 500;
     function step(t){
       if (cancelled) return;
       if (t0 === null) t0 = t;
@@ -1015,7 +1024,10 @@ function app() {
       var e = p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;   // easeInOutCubic
       window.scrollTo(0, start + (end - start) * e);
       if (p < 1) requestAnimationFrame(step);
-      else { var fix = targetY(el); if (Math.abs(fix - window.pageYOffset) > 3) window.scrollTo(0, fix); }
+      else {
+        var fix = targetY(el); if (Math.abs(fix - window.pageYOffset) > 3) window.scrollTo(0, fix);
+        try { history.replaceState(null, '', '#' + id); } catch(e){}
+      }
     }
     requestAnimationFrame(step);
   }
