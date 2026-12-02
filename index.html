@@ -18,6 +18,15 @@
   if (!h) return;
   window.__deepId = decodeURIComponent(h);
   try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+  // Hide the page while it is still loading/reflowing so the visitor never sees it jitter.
+  var dark = false;
+  try { dark = localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && matchMedia('(prefers-color-scheme: dark)').matches); } catch(e){}
+  var st = document.createElement('style'); st.id = 'deep-hide';
+  st.textContent = 'html{background:' + (dark ? '#1E1F1C' : '#fff') + '}html.deep-wait body{opacity:0}body{transition:opacity .3s ease}';
+  document.head.appendChild(st);
+  document.documentElement.classList.add('deep-wait');
+  window.__deepReveal = function(){ document.documentElement.classList.remove('deep-wait'); };
+  setTimeout(window.__deepReveal, 4000);   // failsafe
 })();
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -1005,7 +1014,7 @@ function app() {
   window.scrollTo(0, 0);                       // start on the homepage, not a half-loaded jump
   var cancelled = false;
   ['wheel','touchstart','keydown','mousedown'].forEach(function(ev){
-    window.addEventListener(ev, function(){ cancelled = true; }, { passive: true, once: true });
+    window.addEventListener(ev, function(){ cancelled = true; window.__deepReveal(); }, { passive: true, once: true });
   });
   function targetY(el){
     var mt = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
@@ -1013,13 +1022,13 @@ function app() {
   }
   function run(){
     var el = document.getElementById(id);
-    if (!el || cancelled) return;
+    if (!el || cancelled) { window.__deepReveal(); return; }
     var start = 0, t0 = null, dur = 900;
     // The target is re-measured every frame, so late layout shifts (images, fonts)
     // just move the destination smoothly instead of causing a jump.
     function step(t){
       if (cancelled) return;
-      if (t0 === null) t0 = t;
+      if (t0 === null) { t0 = t; window.__deepReveal(); }
       var p = Math.min(1, (t - t0) / dur);
       var e = p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;   // easeInOutCubic
       window.scrollTo(0, start + (targetY(el) - start) * e);
