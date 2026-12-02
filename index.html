@@ -987,38 +987,44 @@ function app() {
 }
 </script>
 
-<!-- ═══ DEEP LINKS: land on #hash target even though layout shifts while loading ═══ -->
+<!-- ═══ DEEP LINKS: open at the top, then smoothly scroll to the #hash target ═══ -->
 <script>
 (function(){
-  var id = decodeURIComponent(location.hash.replace(/^#/, ''));
+  var id = decodeURIComponent(location.hash.replace(/^#+/, ''));
   if (!id) return;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  var stop = false;
+  window.scrollTo(0, 0);                       // start on the homepage, not a half-loaded jump
+  var cancelled = false;
   ['wheel','touchstart','keydown','mousedown'].forEach(function(ev){
-    window.addEventListener(ev, function(){ stop = true; }, { passive: true, once: true });
+    window.addEventListener(ev, function(){ cancelled = true; }, { passive: true, once: true });
   });
-  function go(){
-    if (stop) return;
-    var el = document.getElementById(id);
-    if (!el) return;
+  function targetY(el){
     var mt = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
-    var y = el.getBoundingClientRect().top + window.pageYOffset - mt;
-    if (Math.abs(y - window.pageYOffset) < 3) return; // already in place: don't touch
-    window.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
+    return Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - mt);
   }
-  // Only re-correct when the page height actually changes (styles/images settling),
-  // and stop shortly after the page has fully loaded.
-  var ro = null;
-  if ('ResizeObserver' in window) {
-    ro = new ResizeObserver(go);
-    ro.observe(document.body);
+  function run(){
+    var el = document.getElementById(id);
+    if (!el || cancelled) return;
+    window.scrollTo(0, 0);
+    // one smooth, quick scroll (JS-driven so it is always ~0.9s regardless of distance)
+    var start = 0, end = targetY(el), t0 = null, dur = 900;
+    function step(t){
+      if (cancelled) return;
+      if (t0 === null) t0 = t;
+      var p = Math.min(1, (t - t0) / dur);
+      var e = p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;   // easeInOutCubic
+      window.scrollTo(0, start + (end - start) * e);
+      if (p < 1) requestAnimationFrame(step);
+      else { var fix = targetY(el); if (Math.abs(fix - window.pageYOffset) > 3) window.scrollTo(0, fix); }
+    }
+    requestAnimationFrame(step);
   }
-  window.addEventListener('DOMContentLoaded', go);
-  window.addEventListener('load', function(){
-    go();
-    setTimeout(function(){ go(); if (ro) ro.disconnect(); }, 500);
-  });
-  setTimeout(function(){ if (ro) ro.disconnect(); }, 5000);
+  // wait for styles/images so the distance is correct, then scroll once
+  var started = false;
+  function kick(){ if (started) return; started = true; setTimeout(run, 250); }
+  if (document.readyState === 'complete') kick();
+  else window.addEventListener('load', kick);
+  setTimeout(kick, 3000);                      // fallback if load is slow
 })();
 </script>
 
