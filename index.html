@@ -1003,12 +1003,22 @@ function app() {
     if (!el) return;
     var mt = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
     var y = el.getBoundingClientRect().top + window.pageYOffset - mt;
-    window.scrollTo(0, Math.max(0, y));
+    if (Math.abs(y - window.pageYOffset) < 3) return; // already in place: don't touch
+    window.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
   }
-  // Re-correct repeatedly while Tailwind CDN styles, fonts and images settle.
-  var n = 0, t = setInterval(function(){ go(); if (++n > 20) clearInterval(t); }, 150);
+  // Only re-correct when the page height actually changes (styles/images settling),
+  // and stop shortly after the page has fully loaded.
+  var ro = null;
+  if ('ResizeObserver' in window) {
+    ro = new ResizeObserver(go);
+    ro.observe(document.body);
+  }
   window.addEventListener('DOMContentLoaded', go);
-  window.addEventListener('load', function(){ go(); setTimeout(go, 400); });
+  window.addEventListener('load', function(){
+    go();
+    setTimeout(function(){ go(); if (ro) ro.disconnect(); }, 500);
+  });
+  setTimeout(function(){ if (ro) ro.disconnect(); }, 5000);
 })();
 </script>
 
