@@ -1014,29 +1014,23 @@ function app() {
   function run(){
     var el = document.getElementById(id);
     if (!el || cancelled) return;
-    window.scrollTo(0, 0);
-    // one smooth, quick scroll (JS-driven so it is always ~0.9s regardless of distance)
-    var start = 0, end = targetY(el), t0 = null, dur = 500;
+    var start = 0, t0 = null, dur = 900;
+    // The target is re-measured every frame, so late layout shifts (images, fonts)
+    // just move the destination smoothly instead of causing a jump.
     function step(t){
       if (cancelled) return;
       if (t0 === null) t0 = t;
       var p = Math.min(1, (t - t0) / dur);
       var e = p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;   // easeInOutCubic
-      window.scrollTo(0, start + (end - start) * e);
+      window.scrollTo(0, start + (targetY(el) - start) * e);
       if (p < 1) requestAnimationFrame(step);
-      else {
-        var fix = targetY(el); if (Math.abs(fix - window.pageYOffset) > 3) window.scrollTo(0, fix);
-        try { history.replaceState(null, '', '#' + id); } catch(e){}
-      }
+      else { try { history.replaceState(null, '', '#' + id); } catch(e){} }
     }
     requestAnimationFrame(step);
   }
-  // wait for styles/images so the distance is correct, then scroll once
-  var started = false;
-  function kick(){ if (started) return; started = true; setTimeout(run, 250); }
-  if (document.readyState === 'complete') kick();
-  else window.addEventListener('load', kick);
-  setTimeout(kick, 3000);                      // fallback if load is slow
+  // start as soon as the DOM is parsed - no waiting for images/fonts
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+  else run();
 })();
 </script>
 
